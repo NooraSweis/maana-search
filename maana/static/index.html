@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>معنى — بحث بالمعنى مش بالكلمات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1d2327; --muted: #6b7378;
+    --line: #e3dfd6; --kw: #b5651d; --sem: #1f6f5c; --hyb: #4a4e9c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.6; }
+  header { max-width: 1100px; margin: 0 auto; padding: 48px 20px 8px; }
+  h1 { margin: 0; font-size: 2.2rem; letter-spacing: -0.5px; }
+  h1 span { color: var(--sem); }
+  .tag { color: var(--muted); margin: 4px 0 24px; }
+  form { display: flex; gap: 10px; }
+  input { flex: 1; font: inherit; font-size: 1.15rem; padding: 14px 16px;
+          border: 2px solid var(--line); border-radius: 12px; background: var(--card); }
+  input:focus { outline: none; border-color: var(--sem); }
+  button { font: inherit; font-weight: 600; padding: 0 26px; border: 0; border-radius: 12px;
+           background: var(--ink); color: #fff; cursor: pointer; }
+  .examples { margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .examples button { background: transparent; color: var(--ink); border: 1px solid var(--line);
+                     padding: 4px 12px; border-radius: 999px; font-weight: 400; font-size: .9rem; }
+  .examples button:hover { border-color: var(--ink); }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px;
+         display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  section h2 { margin: 0 0 2px; font-size: 1.05rem; }
+  section .sub { color: var(--muted); font-size: .85rem; margin-bottom: 12px; }
+  #keyword h2 { color: var(--kw); } #semantic h2 { color: var(--sem); } #hybrid h2 { color: var(--hyb); }
+  .hit { border-top: 1px solid var(--line); padding: 10px 0; }
+  .hit:first-of-type { border-top: 0; }
+  .q { font-weight: 600; }
+  .a { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+  .meta { font-size: .75rem; color: var(--muted); margin-top: 4px; direction: ltr; text-align: right; }
+  .empty { color: var(--muted); font-style: italic; }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding-bottom: 30px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>معنى <span>·</span> Ma'na</h1>
+  <p class="tag">اسأل بلهجتك. البحث العادي بدوّر على نفس الكلمات، والبحث بالمعنى بدوّر على نفس الفكرة.</p>
+  <form id="f">
+    <input id="q" autocomplete="off" placeholder="مثلًا: بدي أرجّع المصاري" autofocus>
+    <button type="submit">ابحث</button>
+  </form>
+  <div class="examples" id="ex"></div>
+</header>
+
+<main>
+  <section id="keyword"><h2>بحث بالكلمات</h2><div class="sub">Keyword · BM25</div><div class="list"></div></section>
+  <section id="semantic"><h2>بحث بالمعنى</h2><div class="sub">Semantic · Embeddings</div><div class="list"></div></section>
+  <section id="hybrid"><h2>هجين</h2><div class="sub">Hybrid · Rank fusion</div><div class="list"></div></section>
+</main>
+
+<footer>Ma'na — open source · <a href="/docs">API docs</a></footer>
+
+<script>
+const examples = ["بدي أرجّع المصاري", "الغرض وصل مكسور", "قديش أجرة التوصيل",
+                  "مش متذكرة الباسورد", "بدفعله للشب لما يجيبها؟", "الكوبون مش زابط"];
+const ex = document.getElementById("ex");
+examples.forEach(t => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = t;
+  b.onclick = () => { document.getElementById("q").value = t; run(t); };
+  ex.appendChild(b);
+});
+
+function render(id, hits) {
+  const list = document.querySelector(`#${id} .list`);
+  list.innerHTML = "";
+  if (!hits.length) {
+    list.innerHTML = '<div class="empty">ما لقى ولا نتيجة — ولا كلمة مشتركة.</div>';
+    return;
+  }
+  hits.forEach(h => {
+    const d = document.createElement("div");
+    d.className = "hit";
+    d.innerHTML = `<div class="q"></div><div class="a"></div><div class="meta"></div>`;
+    d.querySelector(".q").textContent = h.question;
+    d.querySelector(".a").textContent = h.answer;
+    d.querySelector(".meta").textContent = `#${h.id} · ${h.category} · score ${h.score}`;
+    list.appendChild(d);
+  });
+}
+
+async function run(q) {
+  if (!q.trim()) return;
+  const r = await fetch(`/api/compare?q=${encodeURIComponent(q)}&k=3`);
+  const data = await r.json();
+  render("keyword", data.keyword);
+  render("semantic", data.semantic);
+  render("hybrid", data.hybrid);
+}
+
+document.getElementById("f").onsubmit = e => { e.preventDefault(); run(document.getElementById("q").value); };
+</script>
+</body>
+</html>
