@@ -145,4 +145,4 @@ Ma'na shows that people do not need to change the way they speak to find an answ
 
 ## License
 
-MIT © 2026 Noora Sweis
+2026 Noora Sweis
